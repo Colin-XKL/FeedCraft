@@ -1,8 +1,10 @@
 package util
 
 import (
+	"strings"
 	"sync"
 
+	"github.com/PuerkitoBio/goquery"
 	"github.com/microcosm-cc/bluemonday"
 )
 
@@ -42,4 +44,18 @@ func SanitizeHTML(raw string) string {
 		return ""
 	}
 	return articleHTMLPolicy().Sanitize(raw)
+}
+
+// HTMLVisibleText returns the readable text of an HTML fragment.
+// Tags and collapsed whitespace are removed so a length limit counts characters a reader sees.
+func HTMLVisibleText(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(trimmed))
+	if err != nil {
+		return trimmed
+	}
+	return strings.Join(strings.Fields(doc.Text()), " ")
 }

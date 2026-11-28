@@ -109,6 +109,12 @@ func TestPushInboxItemsPersistsSanitizedHTML(t *testing.T) {
 			Title:   "无摘要",
 			Content: `<script>alert(1)</script><p>正文开头</p>`,
 		},
+		{
+			ID:    "pushed-long-summary",
+			Title: "长摘要",
+			Content: `<p>` + strings.Repeat("甲", 50) + `</p>` +
+				`<a href="https://example.com/reports/quarterly-very-long-path">` + strings.Repeat("乙", 180) + `</a>`,
+		},
 	})
 	require.NoError(t, err)
 
@@ -141,6 +147,13 @@ func TestPushInboxItemsPersistsSanitizedHTML(t *testing.T) {
 	assertInboxHTMLSafe(t, derived.Summary)
 	assert.Contains(t, derived.Summary, "正文开头")
 	assert.NotContains(t, derived.Summary, "alert(1)")
+
+	var longSummary dao.InboxItem
+	require.NoError(t, db.Where("inbox_id = ? AND item_id = ?", "push-inbox", "pushed-long-summary").First(&longSummary).Error)
+	assert.Len(t, []rune(longSummary.Summary), 200)
+	assert.Contains(t, longSummary.Summary, "乙")
+	assert.NotContains(t, longSummary.Summary, "<a")
+	assert.NotContains(t, longSummary.Summary, "nofollow")
 }
 
 func assertInboxHTMLSafe(t *testing.T, body string) {

@@ -122,12 +122,7 @@ func PushInboxItems(c *gin.Context) {
 		content := util.SanitizeHTML(req.Content)
 		summary := strings.TrimSpace(req.Summary)
 		if summary == "" {
-			runes := []rune(content)
-			if len(runes) > 200 {
-				summary = util.SanitizeHTML(string(runes[:200]))
-			} else {
-				summary = content
-			}
+			summary = inboxSummaryFromContent(content)
 		} else {
 			summary = util.SanitizeHTML(summary)
 		}
@@ -178,6 +173,15 @@ func PushInboxItems(c *gin.Context) {
 		Created: len(reqItems) - updatedCount,
 		Updated: updatedCount,
 	})
+}
+
+func inboxSummaryFromContent(content string) string {
+	text := util.HTMLVisibleText(content)
+	runes := []rune(text)
+	if len(runes) > 200 {
+		return string(runes[:200])
+	}
+	return text
 }
 
 func inboxPushInvalidXMLChar(item InboxPushItem) (string, rune, int, int, bool) {

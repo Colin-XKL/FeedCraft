@@ -61,6 +61,12 @@ func TestSanitizeHTMLPreservesMarkdownReport(t *testing.T) {
 	assert.NotContains(t, strings.ToLower(output), "<script")
 }
 
+func TestHTMLVisibleTextIgnoresMarkup(t *testing.T) {
+	input := `<p>甲甲</p><a href="https://example.com/a" rel="nofollow">乙乙</a>`
+	assert.Equal(t, "甲甲乙乙", HTMLVisibleText(input))
+	assert.Equal(t, "", HTMLVisibleText("  "))
+}
+
 func TestSanitizeHTMLIsIdempotent(t *testing.T) {
 	input := `<p>正文</p><a href="https://example.com/a">打开</a>`
 	once := SanitizeHTML(input)
