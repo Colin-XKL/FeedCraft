@@ -14,6 +14,10 @@ import (
 	"gorm.io/gorm"
 )
 
+// inboxContentCSP blocks script execution on the same origin as the admin UI.
+// Images stay available for report figures.
+const inboxContentCSP = "default-src 'none'; img-src http: https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
+
 // checkInboxAccess validates access for a potentially private inbox.
 // It writes the HTTP error response and returns a non-nil error when access is denied.
 // Callers should abort immediately on a non-nil return value.
@@ -50,7 +54,9 @@ func checkInboxAccess(c *gin.Context, inbox *dao.Inbox, db *gorm.DB) error {
 	return nil
 }
 
-// PublicInboxItemContent serves the raw HTML content of a single inbox article.
+// PublicInboxItemContent serves one inbox article as HTML.
+// Content is sanitized again at this boundary, and the response policy blocks
+// scripts even if a later markup bypass appears.
 func PublicInboxItemContent(c *gin.Context) {
 	inboxID := c.Param("inbox_id")
 	articleID := c.Param("article_id")
@@ -80,7 +86,9 @@ func PublicInboxItemContent(c *gin.Context) {
 		return
 	}
 
-	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(item.Content))
+	c.Header("Content-Security-Policy", inboxContentCSP)
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(util.SanitizeHTML(item.Content)))
 }
 
 // PublicInboxRSSFeed serves a direct RSS feed for an inbox without requiring a Custom Recipe.
@@ -124,8 +132,8 @@ func PublicInboxRSSFeed(c *gin.Context) {
 		craftFeed.Articles = append(craftFeed.Articles, &model.CraftArticle{
 			Title:       item.Title,
 			Link:        item.URL,
-			Content:     item.Content,
-			Description: item.Summary,
+			Content:     util.SanitizeHTML(item.Content),
+			Description: util.SanitizeHTML(item.Summary),
 			Id:          item.ItemID,
 			AuthorName:  item.Author,
 			Created:     item.PublishedAt,

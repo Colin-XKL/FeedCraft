@@ -3,6 +3,8 @@ package dao
 import (
 	"time"
 
+	"FeedCraft/internal/util"
+
 	"gorm.io/gorm"
 )
 
@@ -91,6 +93,7 @@ func GetInboxItemByItemID(db *gorm.DB, inboxID, itemID string) (*InboxItem, erro
 	if result.Error != nil {
 		return nil, result.Error
 	}
+	sanitizeInboxItemHTML(&item)
 	return &item, nil
 }
 
@@ -102,7 +105,18 @@ func ListInboxItems(db *gorm.DB, inboxID string) ([]*InboxItem, error) {
 	if err := db.Where("inbox_id = ?", inboxID).Order("created_at desc").Find(&items).Error; err != nil {
 		return nil, err
 	}
+	for _, item := range items {
+		sanitizeInboxItemHTML(item)
+	}
 	return items, nil
+}
+
+func sanitizeInboxItemHTML(item *InboxItem) {
+	if item == nil {
+		return
+	}
+	item.Content = util.SanitizeHTML(item.Content)
+	item.Summary = util.SanitizeHTML(item.Summary)
 }
 
 func CountInboxItems(db *gorm.DB, inboxID string) (int64, error) {

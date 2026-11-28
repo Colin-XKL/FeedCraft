@@ -119,14 +119,17 @@ func PushInboxItems(c *gin.Context) {
 			pubTime = time.Unix(int64(req.Timestamp), 0)
 		}
 
+		content := util.SanitizeHTML(req.Content)
 		summary := strings.TrimSpace(req.Summary)
 		if summary == "" {
-			runes := []rune(req.Content)
+			runes := []rune(content)
 			if len(runes) > 200 {
-				summary = string(runes[:200])
+				summary = util.SanitizeHTML(string(runes[:200]))
 			} else {
-				summary = req.Content
+				summary = content
 			}
+		} else {
+			summary = util.SanitizeHTML(summary)
 		}
 
 		itemURL := strings.TrimSpace(req.URL)
@@ -139,7 +142,7 @@ func PushInboxItems(c *gin.Context) {
 			ItemID:      itemID,
 			Title:       req.Title,
 			URL:         itemURL,
-			Content:     req.Content,
+			Content:     content,
 			Summary:     summary,
 			Author:      req.Author,
 			PublishedAt: pubTime,
