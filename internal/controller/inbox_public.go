@@ -129,7 +129,7 @@ func PublicInboxRSSFeed(c *gin.Context) {
 			Id:          item.ItemID,
 			AuthorName:  item.Author,
 			Created:     item.PublishedAt,
-			Updated:     item.PublishedAt,
+			Updated:     item.ArticleUpdatedAt(),
 		})
 	}
 

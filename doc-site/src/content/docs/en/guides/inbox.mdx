@@ -106,17 +106,19 @@ Send a JSON array of article objects. Only `title` is required; all other fields
 ]
 ```
 
-| Field       | Required | Description                                                                                                                    |
-| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `title`     | ✅       | Article headline.                                                                                                              |
-| `id`        | Optional | Custom stable ID. If omitted, a UUID is auto-generated. If the same `id` is pushed again, the article is **updated** (upsert). |
-| `url`       | Optional | Canonical link. If omitted, FeedCraft generates a link pointing to the article's stored content.                               |
-| `content`   | Optional | Full HTML body.                                                                                                                |
-| `summary`   | Optional | Short description. Defaults to the first 200 **Unicode characters** (runes) of `content`.                                      |
-| `author`    | Optional | Author name.                                                                                                                   |
-| `timestamp` | Optional | Unix timestamp (seconds) for the publication date. Defaults to the current time.                                               |
+| Field       | Required | Description                                                                                                                                                                               |
+| ----------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`     | ✅       | Article headline.                                                                                                                                                                         |
+| `id`        | Optional | Custom stable ID. If omitted, a UUID is auto-generated. If the same `id` is pushed again, the article is **updated** (upsert).                                                            |
+| `url`       | Optional | Canonical link. If omitted, FeedCraft generates a link pointing to the article's stored content.                                                                                          |
+| `content`   | Optional | Full HTML body.                                                                                                                                                                           |
+| `summary`   | Optional | Short description. Defaults to the first 200 **Unicode characters** (runes) of `content`.                                                                                                 |
+| `author`    | Optional | Author name.                                                                                                                                                                              |
+| `timestamp` | Optional | Unix timestamp (seconds) for the publication date. Defaults to the current time for a new item. When updating an existing `id`, an omitted timestamp keeps the original publication date. |
 
 **Batch limit**: Maximum 100 items per request.
+
+Feeds are ordered by publication date, newest first, and then by creation time. Editing an existing article does not move it; send a new `timestamp` to change its publication date. When an inbox exceeds its item limit, the oldest items by creation time are still the ones removed.
 
 ### cURL Example
 

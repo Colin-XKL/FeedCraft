@@ -61,7 +61,7 @@ func (s *InboxSource) Fetch(ctx context.Context) (*model.CraftFeed, error) {
 			Id:          item.ItemID,
 			AuthorName:  item.Author,
 			Created:     item.PublishedAt,
-			Updated:     item.PublishedAt, // inbox item currently doesn't mutate business fields, fallback to published
+			Updated:     item.ArticleUpdatedAt(),
 		}
 		feed.Articles = append(feed.Articles, article)
 	}

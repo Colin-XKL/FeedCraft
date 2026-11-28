@@ -91,14 +91,10 @@ func PushInboxItems(c *gin.Context) {
 		}
 	}
 
-	existingIDs, err := dao.ListExistingInboxItemIDs(db, inboxID, explicitIDs)
+	existingByID, err := dao.FindInboxItemsByItemIDs(db, inboxID, explicitIDs)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, util.APIResponse[any]{Msg: "Database error checking existing items"})
 		return
-	}
-	existingMap := make(map[string]bool)
-	for _, id := range existingIDs {
-		existingMap[id] = true
 	}
 
 	var daoItems []dao.InboxItem
@@ -108,15 +104,27 @@ func PushInboxItems(c *gin.Context) {
 	updatedCount := 0
 	for _, req := range reqItems {
 		itemID := strings.TrimSpace(req.ID)
+		var existing *dao.InboxItem
 		if itemID == "" {
 			itemID = uuid.New().String()
-		} else if existingMap[itemID] {
+		} else if current, ok := existingByID[itemID]; ok {
+			existing = current
 			updatedCount++
 		}
 
+		// An omitted timestamp means "now" only for a new item. Republishing the same
+		// id keeps the original publication time so an edit does not jump the timeline.
 		pubTime := now
-		if req.Timestamp > 0 {
+		switch {
+		case req.Timestamp > 0:
 			pubTime = time.Unix(int64(req.Timestamp), 0)
+		case existing != nil:
+			pubTime = existing.PublishedAt
+		}
+
+		createdAt := now
+		if existing != nil && !existing.CreatedAt.IsZero() {
+			createdAt = existing.CreatedAt
 		}
 
 		summary := strings.TrimSpace(req.Summary)
@@ -143,16 +151,17 @@ func PushInboxItems(c *gin.Context) {
 			Summary:     summary,
 			Author:      req.Author,
 			PublishedAt: pubTime,
-			CreatedAt:   now,
+			CreatedAt:   createdAt,
+			UpdatedAt:   now,
 		})
 	}
 
 	err = db.Transaction(func(tx *gorm.DB) error {
-		// Bulk Upsert
+		// Bulk Upsert. created_at is insert-only so a republish cannot refresh it.
 		if err := tx.Clauses(clause.OnConflict{
 			Columns: []clause.Column{{Name: "inbox_id"}, {Name: "item_id"}},
 			DoUpdates: clause.AssignmentColumns([]string{
-				"title", "url", "content", "summary", "author", "published_at",
+				"title", "url", "content", "summary", "author", "published_at", "updated_at",
 			}),
 		}).Create(&daoItems).Error; err != nil {
 			return err

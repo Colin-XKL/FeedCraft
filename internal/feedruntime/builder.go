@@ -672,7 +672,7 @@ func (p *InboxProvider) Fetch(ctx context.Context) (*model.CraftFeed, error) {
 			Id:          item.ItemID,
 			AuthorName:  item.Author,
 			Created:     item.PublishedAt,
-			Updated:     item.PublishedAt,
+			Updated:     item.ArticleUpdatedAt(),
 		})
 	}
 
