@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"strings"
 	"time"
@@ -119,14 +120,12 @@ func PushInboxItems(c *gin.Context) {
 			pubTime = time.Unix(int64(req.Timestamp), 0)
 		}
 
+		content := util.SanitizeHTML(req.Content)
 		summary := strings.TrimSpace(req.Summary)
 		if summary == "" {
-			runes := []rune(req.Content)
-			if len(runes) > 200 {
-				summary = string(runes[:200])
-			} else {
-				summary = req.Content
-			}
+			summary = inboxSummaryFromContent(content)
+		} else {
+			summary = util.SanitizeHTML(summary)
 		}
 
 		itemURL := strings.TrimSpace(req.URL)
@@ -139,7 +138,7 @@ func PushInboxItems(c *gin.Context) {
 			ItemID:      itemID,
 			Title:       req.Title,
 			URL:         itemURL,
-			Content:     req.Content,
+			Content:     content,
 			Summary:     summary,
 			Author:      req.Author,
 			PublishedAt: pubTime,
@@ -175,6 +174,17 @@ func PushInboxItems(c *gin.Context) {
 		Created: len(reqItems) - updatedCount,
 		Updated: updatedCount,
 	})
+}
+
+func inboxSummaryFromContent(content string) string {
+	text := util.HTMLVisibleText(content)
+	runes := []rune(text)
+	if len(runes) > 200 {
+		text = string(runes[:200])
+	}
+	// Summary is stored as text and sanitized again on read. Escape it so a
+	// visible "<script>" inside a code sample is not parsed as markup and dropped.
+	return html.EscapeString(text)
 }
 
 func inboxPushInvalidXMLChar(item InboxPushItem) (string, rune, int, int, bool) {
