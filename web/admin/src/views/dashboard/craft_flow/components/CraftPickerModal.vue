@@ -3,6 +3,8 @@
     v-model:visible="internalVisible"
     :title="title || t('feedCompare.selectCraftFlow.placeholder')"
     width="800px"
+    :modal-style="craftPickerModalStyle()"
+    :body-style="craftPickerModalBodyStyle()"
     :footer="mode === 'multiple'"
     @ok="confirmSelection"
     @cancel="cancelSelection"
@@ -19,6 +21,10 @@
   import { ref, watch, computed } from 'vue';
   import { useI18n } from 'vue-i18n';
   import CraftList from '@/views/dashboard/craft_flow/components/CraftList.vue';
+  import {
+    craftPickerModalBodyStyle,
+    craftPickerModalStyle,
+  } from '@/views/dashboard/craft_flow/components/craftPickerLayout';
 
   const { t } = useI18n();
 
