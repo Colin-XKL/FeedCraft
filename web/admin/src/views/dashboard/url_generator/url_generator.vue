@@ -273,8 +273,13 @@
   .container {
     display: flex;
     justify-content: center;
-    align-items: center;
-    height: 90vh;
+    align-items: flex-start;
+    box-sizing: border-box;
+    width: 100%;
+    /* Fixed 90vh + vertical centering pushes the hero under the navbar
+       on short viewports, and that overflow cannot be scrolled into view.
+       60px navbar + 40px footer stay outside this min-height. */
+    min-height: calc(100vh - 100px);
   }
 
   .result-panel {
