@@ -273,8 +273,10 @@
   .container {
     display: flex;
     justify-content: center;
-    align-items: center;
-    height: 90vh;
+    align-items: flex-start;
+    /* A fixed viewport height with vertical centering overflows under the
+       fixed navbar on short screens, and that overflow cannot be scrolled
+       back. The layout already offsets whatever chrome is actually shown. */
   }
 
   .result-panel {
