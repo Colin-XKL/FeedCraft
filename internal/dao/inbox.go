@@ -27,6 +27,24 @@ type InboxItem struct {
 	Author      string    `json:"author,omitempty"`
 	PublishedAt time.Time `json:"published_at"`
 	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// ArticleUpdatedAt is the time the stored article last changed.
+// Feed ordering keeps using PublishedAt, so an edit does not move the item.
+// A NULL updated_at from databases created before the column existed scans as the zero time
+// and falls back to the publish time, then the insert time.
+func (item *InboxItem) ArticleUpdatedAt() time.Time {
+	if item == nil {
+		return time.Time{}
+	}
+	if !item.UpdatedAt.IsZero() {
+		return item.UpdatedAt
+	}
+	if !item.PublishedAt.IsZero() {
+		return item.PublishedAt
+	}
+	return item.CreatedAt
 }
 
 func (Inbox) TableName() string {
@@ -99,7 +117,9 @@ func ListInboxItems(db *gorm.DB, inboxID string) ([]*InboxItem, error) {
 	if inboxID == "" {
 		return items, nil
 	}
-	if err := db.Where("inbox_id = ?", inboxID).Order("created_at desc").Find(&items).Error; err != nil {
+	if err := db.Where("inbox_id = ?", inboxID).
+		Order("published_at desc, created_at desc").
+		Find(&items).Error; err != nil {
 		return nil, err
 	}
 	return items, nil
@@ -132,15 +152,17 @@ func DeleteOverflowInboxItems(db *gorm.DB, inboxID string, maxItems int) error {
 	return db.Where("id IN ?", ids).Delete(&InboxItem{}).Error
 }
 
-func ListExistingInboxItemIDs(db *gorm.DB, inboxID string, itemIDs []string) ([]string, error) {
-	if len(itemIDs) == 0 {
-		return nil, nil
+func FindInboxItemsByItemIDs(db *gorm.DB, inboxID string, itemIDs []string) (map[string]*InboxItem, error) {
+	found := make(map[string]*InboxItem)
+	if inboxID == "" || len(itemIDs) == 0 {
+		return found, nil
 	}
-	var existing []string
-	if err := db.Model(&InboxItem{}).
-		Where("inbox_id = ? AND item_id IN ?", inboxID, itemIDs).
-		Pluck("item_id", &existing).Error; err != nil {
+	var items []*InboxItem
+	if err := db.Where("inbox_id = ? AND item_id IN ?", inboxID, itemIDs).Find(&items).Error; err != nil {
 		return nil, err
 	}
-	return existing, nil
+	for _, item := range items {
+		found[item.ItemID] = item
+	}
+	return found, nil
 }
