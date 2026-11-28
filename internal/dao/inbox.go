@@ -30,8 +30,10 @@ type InboxItem struct {
 	UpdatedAt   time.Time `json:"updated_at"`
 }
 
-// ArticleUpdatedAt is the time the item content last changed.
-// Rows created before updated_at existed fall back to the publish time, then the insert time.
+// ArticleUpdatedAt is the time the stored article last changed.
+// Feed ordering keeps using PublishedAt, so an edit does not move the item.
+// A NULL updated_at from databases created before the column existed scans as the zero time
+// and falls back to the publish time, then the insert time.
 func (item *InboxItem) ArticleUpdatedAt() time.Time {
 	if item == nil {
 		return time.Time{}

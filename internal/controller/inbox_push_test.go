@@ -78,18 +78,20 @@ func TestRepushWithoutTimestampKeepsPublishTime(t *testing.T) {
 		Content:   "刚发布",
 		Timestamp: float64(freshPublished),
 	}})
+	beforeRepublish := time.Now().Add(-time.Second)
 	pushInboxItems(t, "timeline-inbox", []InboxPushItem{{
 		ID:      "old-report",
 		Title:   "旧报告",
 		Content: "修正错别字",
 	}})
+	afterRepublish := time.Now().Add(time.Second)
 
 	updated := mustLoadInboxItem(t, db, "timeline-inbox", "old-report")
 	assert.Equal(t, "修正错别字", updated.Content)
 	assert.Equal(t, oldPublished, updated.PublishedAt.Unix())
 	assert.True(t, updated.CreatedAt.Equal(original.CreatedAt), "created_at changed from %s to %s", original.CreatedAt, updated.CreatedAt)
-	assert.False(t, updated.UpdatedAt.IsZero())
-	assert.True(t, updated.UpdatedAt.After(original.CreatedAt), "updated_at %s should be after created_at %s", updated.UpdatedAt, original.CreatedAt)
+	assert.False(t, updated.UpdatedAt.Before(beforeRepublish), "updated_at %s is before %s", updated.UpdatedAt, beforeRepublish)
+	assert.False(t, updated.UpdatedAt.After(afterRepublish), "updated_at %s is after %s", updated.UpdatedAt, afterRepublish)
 
 	items, err := dao.ListInboxItems(db, "timeline-inbox")
 	require.NoError(t, err)
@@ -97,8 +99,12 @@ func TestRepushWithoutTimestampKeepsPublishTime(t *testing.T) {
 	assert.Equal(t, []string{"fresh-report", "old-report"}, []string{items[0].ItemID, items[1].ItemID})
 
 	rss := inboxRSS(t, "timeline-inbox")
-	assert.Less(t, strings.Index(rss, "<guid>fresh-report</guid>"), strings.Index(rss, "<guid>old-report</guid>"))
-	oldSection := rss[strings.Index(rss, "<guid>old-report</guid>"):]
+	freshIndex := strings.Index(rss, "<guid>fresh-report</guid>")
+	oldIndex := strings.Index(rss, "<guid>old-report</guid>")
+	require.GreaterOrEqual(t, freshIndex, 0)
+	require.GreaterOrEqual(t, oldIndex, 0)
+	assert.Less(t, freshIndex, oldIndex)
+	oldSection := rss[oldIndex:]
 	assert.Contains(t, oldSection, updated.PublishedAt.Format(time.RFC1123Z))
 	assert.NotContains(t, oldSection, time.Unix(freshPublished, 0).Format(time.RFC1123Z))
 }
@@ -147,7 +153,30 @@ func TestNewItemWithoutTimestampUsesCurrentTime(t *testing.T) {
 	assert.False(t, item.PublishedAt.After(after), "published_at %s is after %s", item.PublishedAt, after)
 	assert.False(t, item.CreatedAt.Before(before), "created_at %s is before %s", item.CreatedAt, before)
 	assert.False(t, item.CreatedAt.After(after), "created_at %s is after %s", item.CreatedAt, after)
-	assert.False(t, item.UpdatedAt.IsZero())
+	assert.False(t, item.UpdatedAt.Before(before), "updated_at %s is before %s", item.UpdatedAt, before)
+	assert.False(t, item.UpdatedAt.After(after), "updated_at %s is after %s", item.UpdatedAt, after)
+}
+
+func TestIdenticalRepushKeepsUpdatedAt(t *testing.T) {
+	db := setupInboxPushTimeline(t, "retry-inbox")
+	item := InboxPushItem{
+		ID:        "same-report",
+		Title:     "同一篇",
+		Content:   "正文没有变化",
+		Author:    "editor",
+		Timestamp: 1_700_000_000,
+	}
+	pushInboxItems(t, "retry-inbox", []InboxPushItem{item})
+	original := mustLoadInboxItem(t, db, "retry-inbox", "same-report")
+
+	time.Sleep(20 * time.Millisecond)
+	item.Timestamp = 0
+	pushInboxItems(t, "retry-inbox", []InboxPushItem{item})
+
+	again := mustLoadInboxItem(t, db, "retry-inbox", "same-report")
+	assert.True(t, again.UpdatedAt.Equal(original.UpdatedAt), "updated_at changed from %s to %s", original.UpdatedAt, again.UpdatedAt)
+	assert.True(t, again.CreatedAt.Equal(original.CreatedAt))
+	assert.Equal(t, original.PublishedAt.Unix(), again.PublishedAt.Unix())
 }
 
 func TestLaterInsertWithOlderTimestampSortsBehindNewerPublication(t *testing.T) {

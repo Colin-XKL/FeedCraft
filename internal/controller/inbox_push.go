@@ -97,34 +97,27 @@ func PushInboxItems(c *gin.Context) {
 		return
 	}
 
-	var daoItems []dao.InboxItem
+	var omittedItems []dao.InboxItem
+	var explicitItems []dao.InboxItem
 	siteBaseURL := strings.TrimRight(util.GetEnvClient().GetString("SITE_BASE_URL"), "/")
 	now := time.Now()
 
 	updatedCount := 0
 	for _, req := range reqItems {
 		itemID := strings.TrimSpace(req.ID)
-		var existing *dao.InboxItem
 		if itemID == "" {
 			itemID = uuid.New().String()
-		} else if current, ok := existingByID[itemID]; ok {
-			existing = current
+		} else if _, ok := existingByID[itemID]; ok {
 			updatedCount++
 		}
 
-		// An omitted timestamp means "now" only for a new item. Republishing the same
-		// id keeps the original publication time so an edit does not jump the timeline.
+		// An omitted timestamp means "now" only on insert. Updates leave the stored
+		// published_at untouched inside the upsert, so a concurrent timestamp change
+		// cannot be overwritten by a stale read.
 		pubTime := now
-		switch {
-		case req.Timestamp > 0:
+		explicitTimestamp := req.Timestamp > 0
+		if explicitTimestamp {
 			pubTime = time.Unix(int64(req.Timestamp), 0)
-		case existing != nil:
-			pubTime = existing.PublishedAt
-		}
-
-		createdAt := now
-		if existing != nil && !existing.CreatedAt.IsZero() {
-			createdAt = existing.CreatedAt
 		}
 
 		summary := strings.TrimSpace(req.Summary)
@@ -142,7 +135,7 @@ func PushInboxItems(c *gin.Context) {
 			itemURL = fmt.Sprintf("%s/inbox/%s/items/%s/content", siteBaseURL, inboxID, itemID)
 		}
 
-		daoItems = append(daoItems, dao.InboxItem{
+		row := dao.InboxItem{
 			InboxID:     inboxID,
 			ItemID:      itemID,
 			Title:       req.Title,
@@ -151,19 +144,23 @@ func PushInboxItems(c *gin.Context) {
 			Summary:     summary,
 			Author:      req.Author,
 			PublishedAt: pubTime,
-			CreatedAt:   createdAt,
+			CreatedAt:   now,
 			UpdatedAt:   now,
-		})
+		}
+		if explicitTimestamp {
+			explicitItems = append(explicitItems, row)
+		} else {
+			omittedItems = append(omittedItems, row)
+		}
 	}
 
 	err = db.Transaction(func(tx *gorm.DB) error {
-		// Bulk Upsert. created_at is insert-only so a republish cannot refresh it.
-		if err := tx.Clauses(clause.OnConflict{
-			Columns: []clause.Column{{Name: "inbox_id"}, {Name: "item_id"}},
-			DoUpdates: clause.AssignmentColumns([]string{
-				"title", "url", "content", "summary", "author", "published_at", "updated_at",
-			}),
-		}).Create(&daoItems).Error; err != nil {
+		// created_at stays out of DO UPDATE, so a republish cannot refresh it.
+		// Omitted timestamps also leave published_at out of DO UPDATE.
+		if err := upsertInboxItems(tx, omittedItems, false); err != nil {
+			return err
+		}
+		if err := upsertInboxItems(tx, explicitItems, true); err != nil {
 			return err
 		}
 
@@ -184,6 +181,33 @@ func PushInboxItems(c *gin.Context) {
 		Created: len(reqItems) - updatedCount,
 		Updated: updatedCount,
 	})
+}
+
+func upsertInboxItems(tx *gorm.DB, items []dao.InboxItem, updatePublishedAt bool) error {
+	if len(items) == 0 {
+		return nil
+	}
+	return tx.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "inbox_id"}, {Name: "item_id"}},
+		DoUpdates: inboxItemUpsertAssignments(updatePublishedAt),
+	}).Create(&items).Error
+}
+
+func inboxItemUpsertAssignments(updatePublishedAt bool) []clause.Assignment {
+	columns := []string{"title", "url", "content", "summary", "author"}
+	changed := "inbox_items.title IS NOT excluded.title OR inbox_items.url IS NOT excluded.url OR inbox_items.content IS NOT excluded.content OR inbox_items.summary IS NOT excluded.summary OR inbox_items.author IS NOT excluded.author"
+	if updatePublishedAt {
+		columns = append(columns, "published_at")
+		changed += " OR inbox_items.published_at IS NOT excluded.published_at"
+	}
+	assignments := clause.AssignmentColumns(columns)
+	assignments = append(assignments, clause.Assignment{
+		Column: clause.Column{Name: "updated_at"},
+		Value: clause.Expr{
+			SQL: "CASE WHEN " + changed + " THEN excluded.updated_at ELSE inbox_items.updated_at END",
+		},
+	})
+	return assignments
 }
 
 func inboxPushInvalidXMLChar(item InboxPushItem) (string, rune, int, int, bool) {
