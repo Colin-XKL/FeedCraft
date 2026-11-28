@@ -3,6 +3,7 @@ package controller
 import (
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"strings"
 	"time"
@@ -179,9 +180,11 @@ func inboxSummaryFromContent(content string) string {
 	text := util.HTMLVisibleText(content)
 	runes := []rune(text)
 	if len(runes) > 200 {
-		return string(runes[:200])
+		text = string(runes[:200])
 	}
-	return text
+	// Summary is stored as text and sanitized again on read. Escape it so a
+	// visible "<script>" inside a code sample is not parsed as markup and dropped.
+	return html.EscapeString(text)
 }
 
 func inboxPushInvalidXMLChar(item InboxPushItem) (string, rune, int, int, bool) {

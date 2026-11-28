@@ -115,6 +115,11 @@ func TestPushInboxItemsPersistsSanitizedHTML(t *testing.T) {
 			Content: `<p>` + strings.Repeat("甲", 50) + `</p>` +
 				`<a href="https://example.com/reports/quarterly-very-long-path">` + strings.Repeat("乙", 180) + `</a>`,
 		},
+		{
+			ID:      "pushed-literal-markup",
+			Title:   "字面量标记",
+			Content: `<pre>&lt;script&gt;example&lt;/script&gt;</pre>`,
+		},
 	})
 	require.NoError(t, err)
 
@@ -154,6 +159,11 @@ func TestPushInboxItemsPersistsSanitizedHTML(t *testing.T) {
 	assert.Contains(t, longSummary.Summary, "乙")
 	assert.NotContains(t, longSummary.Summary, "<a")
 	assert.NotContains(t, longSummary.Summary, "nofollow")
+
+	literal, err := dao.GetInboxItemByItemID(db, "push-inbox", "pushed-literal-markup")
+	require.NoError(t, err)
+	assert.Contains(t, literal.Summary, "example")
+	assert.NotContains(t, strings.ToLower(literal.Summary), "<script")
 }
 
 func assertInboxHTMLSafe(t *testing.T, body string) {
