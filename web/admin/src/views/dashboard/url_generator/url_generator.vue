@@ -274,12 +274,9 @@
     display: flex;
     justify-content: center;
     align-items: flex-start;
-    box-sizing: border-box;
-    width: 100%;
-    /* Fixed 90vh + vertical centering pushes the hero under the navbar
-       on short viewports, and that overflow cannot be scrolled into view.
-       60px navbar + 40px footer stay outside this min-height. */
-    min-height: calc(100vh - 100px);
+    /* A fixed viewport height with vertical centering overflows under the
+       fixed navbar on short screens, and that overflow cannot be scrolled
+       back. The layout already offsets whatever chrome is actually shown. */
   }
 
   .result-panel {
