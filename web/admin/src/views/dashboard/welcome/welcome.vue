@@ -63,146 +63,115 @@
           </a-card>
         </a-col>
       </a-row>
-      <div
-        class="welcome-main-grid"
-        style="
-          display: table;
-          width: 100%;
-          table-layout: fixed;
-          border-collapse: separate;
-          border-spacing: 20px 0;
-        "
-      >
-        <div
-          class="welcome-main-cell welcome-main-cell--start"
-          style="
-            display: table-cell;
-            width: 66.666%;
-            height: 1px;
-            vertical-align: top;
-          "
+      <div class="welcome-main-grid">
+        <a-card
+          class="welcome-panel welcome-main-cell--start"
+          :title="t('welcome.quickStart')"
+          :bordered="false"
+          hoverable
         >
-          <a-card
-            class="welcome-panel"
-            :title="t('welcome.quickStart')"
-            :bordered="false"
-            hoverable
-            :style="{ height: '100%' }"
-          >
-            <p class="text-gray-600 mb-4">{{ t('welcome.quickStart.tip') }}</p>
-            <div class="mb-4">
-              <label class="block mb-2 font-medium" for="welcomeRssUrl">{{
-                t('welcome.quickStart.rssUrl')
-              }}</label>
-              <div class="flex flex-wrap gap-2">
-                <a-input
-                  id="welcomeRssUrl"
-                  v-model="inputUrl"
-                  class="flex-1 min-w-[16rem]"
-                  :placeholder="t('welcome.quickStart.rssPlaceholder')"
-                  allow-clear
-                  @keyup.enter="generateUrl"
+          <p class="text-gray-600 mb-4">{{ t('welcome.quickStart.tip') }}</p>
+          <div class="mb-4">
+            <label class="block mb-2 font-medium" for="welcomeRssUrl">{{
+              t('welcome.quickStart.rssUrl')
+            }}</label>
+            <div class="flex flex-wrap gap-2">
+              <a-input
+                id="welcomeRssUrl"
+                v-model="inputUrl"
+                class="flex-1 min-w-[16rem]"
+                :placeholder="t('welcome.quickStart.rssPlaceholder')"
+                allow-clear
+                @keyup.enter="generateUrl"
+              />
+              <a-button @click="fillExample">{{
+                t('welcome.quickStart.useExample')
+              }}</a-button>
+            </div>
+          </div>
+          <div class="mb-4">
+            <label class="block mb-2 font-medium">{{
+              t('welcome.quickStart.craft')
+            }}</label>
+            <a-select
+              v-model="selectedCraft"
+              :placeholder="t('welcome.quickStart.craft')"
+              allow-search
+            >
+              <a-optgroup
+                v-for="group in WELCOME_CRAFT_GROUPS"
+                :key="group.id"
+                :label="t(group.labelKey)"
+              >
+                <a-option
+                  v-for="craft in craftsInGroup(group.id)"
+                  :key="craft.value"
+                  :value="craft.value"
+                  :label="`${craft.value} - ${t(craft.labelKey)}`"
                 />
-                <a-button @click="fillExample">{{
-                  t('welcome.quickStart.useExample')
-                }}</a-button>
-              </div>
-            </div>
-            <div class="mb-4">
-              <label class="block mb-2 font-medium">{{
-                t('welcome.quickStart.craft')
-              }}</label>
-              <a-select
-                v-model="selectedCraft"
-                :placeholder="t('welcome.quickStart.craft')"
-                allow-search
-              >
-                <a-optgroup
-                  v-for="group in WELCOME_CRAFT_GROUPS"
-                  :key="group.id"
-                  :label="t(group.labelKey)"
-                >
-                  <a-option
-                    v-for="craft in craftsInGroup(group.id)"
-                    :key="craft.value"
-                    :value="craft.value"
-                    :label="`${craft.value} - ${t(craft.labelKey)}`"
-                  />
-                </a-optgroup>
-              </a-select>
-            </div>
-            <a-space wrap>
-              <a-button type="primary" @click="generateUrl">
-                {{ t('welcome.quickStart.generate') }}
+              </a-optgroup>
+            </a-select>
+          </div>
+          <a-space wrap>
+            <a-button type="primary" @click="generateUrl">
+              {{ t('welcome.quickStart.generate') }}
+            </a-button>
+            <router-link :to="{ name: 'QuickStartFeedCraftUrlGenerator' }">
+              <a-button type="text">
+                {{ t('welcome.quickStart.fullGenerator') }}
               </a-button>
-              <router-link :to="{ name: 'QuickStartFeedCraftUrlGenerator' }">
-                <a-button type="text">
-                  {{ t('welcome.quickStart.fullGenerator') }}
-                </a-button>
-              </router-link>
-            </a-space>
-            <div v-if="resultUrl" class="result-panel mt-6">
-              <div class="flex items-center justify-between gap-3 mb-3">
-                <span class="font-medium">{{
-                  t('welcome.quickStart.result')
-                }}</span>
-              </div>
-              <a
-                :href="resultUrl"
-                class="result-url"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {{ resultUrl }}
-              </a>
-              <div class="mt-3 flex flex-wrap items-center gap-3">
-                <a-button type="primary" @click="copyUrl">
-                  {{ copyButtonText }}
-                </a-button>
-                <a-button @click="previewUrl">
-                  {{ t('welcome.quickStart.preview') }}
-                </a-button>
-              </div>
+            </router-link>
+          </a-space>
+          <div v-if="resultUrl" class="result-panel mt-6">
+            <div class="flex items-center justify-between gap-3 mb-3">
+              <span class="font-medium">{{
+                t('welcome.quickStart.result')
+              }}</span>
             </div>
-          </a-card>
-        </div>
-        <div
-          class="welcome-main-cell welcome-main-cell--feedback"
-          style="
-            display: table-cell;
-            width: 33.333%;
-            height: 1px;
-            vertical-align: top;
-          "
+            <a
+              :href="resultUrl"
+              class="result-url"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ resultUrl }}
+            </a>
+            <div class="mt-3 flex flex-wrap items-center gap-3">
+              <a-button type="primary" @click="copyUrl">
+                {{ copyButtonText }}
+              </a-button>
+              <a-button @click="previewUrl">
+                {{ t('welcome.quickStart.preview') }}
+              </a-button>
+            </div>
+          </div>
+        </a-card>
+        <a-card
+          class="welcome-panel welcome-main-cell--feedback"
+          hoverable
+          :title="t('welcome.feedback')"
+          :bordered="false"
         >
-          <a-card
-            class="welcome-panel"
-            hoverable
-            :title="t('welcome.feedback')"
-            :bordered="false"
-            :style="{ height: '100%' }"
-          >
-            <p class="text-gray-600 mb-4">{{ t('welcome.feedback.tip') }}</p>
-            <a-space direction="vertical" fill>
-              <a-link
-                href="https://github.com/Colin-XKL/FeedCraft/discussions"
-                target="_blank"
-                rel="noopener noreferrer"
-                icon
-              >
-                {{ t('welcome.feedback.discussions') }}
-              </a-link>
-              <a-link
-                href="https://github.com/Colin-XKL/FeedCraft/issues"
-                target="_blank"
-                rel="noopener noreferrer"
-                icon
-              >
-                {{ t('welcome.feedback.issues') }}
-              </a-link>
-            </a-space>
-          </a-card>
-        </div>
+          <p class="text-gray-600 mb-4">{{ t('welcome.feedback.tip') }}</p>
+          <a-space direction="vertical" fill>
+            <a-link
+              href="https://github.com/Colin-XKL/FeedCraft/discussions"
+              target="_blank"
+              rel="noopener noreferrer"
+              icon
+            >
+              {{ t('welcome.feedback.discussions') }}
+            </a-link>
+            <a-link
+              href="https://github.com/Colin-XKL/FeedCraft/issues"
+              target="_blank"
+              rel="noopener noreferrer"
+              icon
+            >
+              {{ t('welcome.feedback.issues') }}
+            </a-link>
+          </a-space>
+        </a-card>
       </div>
       <a-row :gutter="[20, 20]" class="mt-5">
         <a-col :span="24">
@@ -360,28 +329,23 @@
   }
 
   .welcome-main-grid {
-    display: table;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
     width: 100%;
-    table-layout: fixed;
-    border-collapse: separate;
-    border-spacing: 20px 0;
-  }
-
-  .welcome-main-cell {
-    display: table-cell;
-    height: 1px;
-    vertical-align: top;
+    align-items: stretch;
+    /* Arco Row gutter 用 -10px 外边距抵消列内边距，这里补回后视觉行距才是 20px。 */
+    margin-top: 20px;
+    margin-bottom: 20px;
   }
 
   .welcome-main-cell--start {
-    width: 66.666%;
+    grid-column: span 2;
+    height: 100%;
   }
 
   .welcome-main-cell--feedback {
-    width: 33.333%;
-  }
-
-  .welcome-main-cell .welcome-panel {
+    grid-column: span 1;
     height: 100%;
   }
 
@@ -397,22 +361,12 @@
 
   @media (max-width: 720px) {
     .welcome-main-grid {
-      display: block !important;
-      border-spacing: 0 !important;
+      grid-template-columns: minmax(0, 1fr);
     }
 
-    .welcome-main-cell {
-      display: block !important;
-      width: 100% !important;
-      height: auto !important;
-    }
-
-    .welcome-main-cell + .welcome-main-cell {
-      margin-top: 20px;
-    }
-
-    .welcome-main-cell .welcome-panel {
-      height: auto !important;
+    .welcome-main-cell--start,
+    .welcome-main-cell--feedback {
+      grid-column: auto;
     }
   }
 
