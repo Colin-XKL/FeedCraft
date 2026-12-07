@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"FeedCraft/internal/constant"
@@ -77,6 +78,18 @@ func (p *CachedFeedProvider) loadCachedResult() *model.CraftFeed {
 	if err := json.Unmarshal([]byte(raw), &feed); err != nil {
 		logrus.Warnf("CachedFeedProvider [%s]: unmarshal cached feed failed: %v", p.URI, err)
 		return nil
+	}
+	// Snapshots written before HTML sanitization can still hold inbox markup.
+	// External feeds keep their publisher HTML; rewriting those on a 14-day
+	// fallback would drop formatting the live fetch is expected to preserve.
+	if strings.HasPrefix(p.URI, "feedcraft://inbox/") {
+		for _, article := range feed.Articles {
+			if article == nil {
+				continue
+			}
+			article.Content = util.SanitizeHTML(article.Content)
+			article.Description = util.SanitizeHTML(article.Description)
+		}
 	}
 	return &feed
 }
