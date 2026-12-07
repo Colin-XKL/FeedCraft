@@ -11,7 +11,8 @@
     <a-tabs default-active-key="sys">
       <a-tab-pane v-for="tab in tabs" :key="tab.key" :title="tab.title">
         <div
-          class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 max-h-[500px] overflow-y-auto p-1"
+          class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 overflow-y-auto p-1"
+          :style="{ maxHeight: craftPickerListMaxHeight() }"
         >
           <div
             v-for="item in tab.items"
@@ -71,6 +72,7 @@
   import { listCraftAtoms } from '@/api/craft_atom';
   import { useI18n } from 'vue-i18n';
   import { IconCheckCircleFill } from '@arco-design/web-vue/es/icon';
+  import { craftPickerListMaxHeight } from '@/views/dashboard/craft_flow/components/craftPickerLayout';
 
   const { t } = useI18n();
 
@@ -174,7 +176,3 @@
     emit('change', newValue);
   };
 </script>
-
-<style scoped>
-  /* Scoped styles */
-</style>
