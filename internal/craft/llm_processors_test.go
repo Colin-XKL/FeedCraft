@@ -2,7 +2,10 @@ package craft
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +17,64 @@ import (
 )
 
 const testTinyBase64PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+
+func TestTranslateArticleContentKeepsInlineSVG(t *testing.T) {
+	setupTestRedis(t)
+	t.Setenv("FC_DEFAULT_TARGET_LANG", "zh-CN")
+
+	const paragraph = "<p>The illustration explains the stages of the data pipeline.</p>"
+	const translatedParagraph = "<p>这张图解释了数据管道的各个阶段。</p>"
+	const closing = "<p>The pipeline is operated by the platform team.</p>"
+	const comment = "<!-- example markup: <svg> -->"
+	const firstSVG = "<SVG data-title=\"`stages`\"><svg><path d=\"M8 14Z\"/></svg></SVG>"
+	const secondSVG = `<svg viewBox="0 0 16 16"/>`
+
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		var payload struct {
+			Messages []struct {
+				Content string
+			}
+		}
+		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || len(payload.Messages) != 1 {
+			t.Errorf("invalid request to model: %v", err)
+			http.Error(writer, "invalid request", http.StatusBadRequest)
+			return
+		}
+		prompt := payload.Messages[0].Content
+		assert.NotContains(t, prompt, " 14Z", "model saw the inline diagram data")
+		assert.NotContains(t, prompt, `viewBox="0 0 16 16"`)
+		_, body, found := strings.Cut(prompt, paragraph)
+		assert.True(t, found)
+		body, _, found = strings.Cut(body, closing)
+		assert.True(t, found)
+		writer.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(writer).Encode(map[string]any{
+			"choices": []map[string]any{
+				{"message": map[string]string{"role": "assistant", "content": translatedParagraph + body + closing}},
+			},
+		})
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("FC_LLM_API_TYPE", "openai")
+	t.Setenv("FC_LLM_API_KEY", "test-key")
+	t.Setenv("FC_LLM_API_BASE", server.URL)
+	t.Setenv("FC_LLM_API_MODEL", "translation-test")
+
+	processor := newTranslateContentProcessor("")
+	for _, diagram := range []string{firstSVG, strings.Replace(firstSVG, "M8", "M9", 1), firstSVG} {
+		content := paragraph + diagram + comment + secondSVG + closing
+		feed, err := processor.Process(context.Background(), &model.CraftFeed{
+			Articles: []*model.CraftArticle{{Title: "Data pipeline", Content: content}},
+		})
+		require.NoError(t, err)
+		require.Len(t, feed.Articles, 1)
+		assert.Equal(t, translatedParagraph+diagram+comment+secondSVG+closing, feed.Articles[0].Content)
+	}
+
+	legacy, err := translateArticleContent(paragraph+firstSVG+comment+secondSVG+closing, "Translate the article")
+	require.NoError(t, err)
+	assert.Equal(t, translatedParagraph+firstSVG+comment+secondSVG+closing, legacy)
+}
 
 // TestGetArticleContentForPrompt_StripsBase64Images verifies that the LLM
 // preparation path (used by summary, introduction, etc.) strips inline base64

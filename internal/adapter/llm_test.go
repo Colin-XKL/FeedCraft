@@ -7,10 +7,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/stretchr/testify/require"
 )
 
@@ -78,6 +80,52 @@ func TestCallLLMUsingContextStripsBackticksFromContext(t *testing.T) {
 	content := captured.Messages[0].Content
 	require.Contains(t, content, "danger inline code here", "context 内的反引号应被剥离")
 	require.NotContains(t, content, "`inline code`", "context 内不应残留反引号包裹的内容")
+}
+
+func TestCallLLMUsingContextDoesNotCacheInvalidSVGTranslation(t *testing.T) {
+	redis := miniredis.RunT(t)
+	t.Setenv("FC_REDIS_URI", "redis://"+redis.Addr())
+	resetLLMClients(t)
+
+	const opening = "<p>Original text.</p>"
+	const closing = "<p>End of the article.</p>"
+	const diagram = `<svg viewBox="0 0 10 10"/>`
+	const translation = "<p>译文。</p>"
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		var payload chatCompletionRequest
+		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || len(payload.Messages) != 1 {
+			t.Errorf("invalid request to model: %v", err)
+			http.Error(writer, "invalid request", http.StatusBadRequest)
+			return
+		}
+		_, body, _ := strings.Cut(payload.Messages[0].Content, opening)
+		marker, _, _ := strings.Cut(body, closing)
+		switch calls.Add(1) {
+		case 1:
+			writeChatCompletion(writer, translation+closing)
+		case 2:
+			writeChatCompletion(writer, translation+marker+marker+closing)
+		default:
+			writeChatCompletion(writer, translation+marker+closing)
+		}
+	}))
+	t.Cleanup(server.Close)
+	setOpenAILLMEnv(t, server.URL)
+	t.Setenv("FC_LLM_API_MODEL", "translation-test")
+
+	body := opening + diagram + closing
+	option := util.ContentProcessOption{PreserveInlineSVG: true}
+	for attempt := 0; attempt < 2; attempt++ {
+		_, err := CallLLMUsingContext("translate the article", body, option)
+		require.Error(t, err)
+	}
+	for attempt := 0; attempt < 2; attempt++ {
+		output, err := CallLLMUsingContext("translate the article", body, option)
+		require.NoError(t, err)
+		require.Equal(t, translation+diagram+closing, output)
+	}
+	require.Equal(t, int32(3), calls.Load())
 }
 
 func TestCallLLMUsingContextTemperatureSeparatesCache(t *testing.T) {
