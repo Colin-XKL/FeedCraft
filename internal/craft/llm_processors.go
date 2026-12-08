@@ -271,7 +271,7 @@ func newArticleContentLLMProcessor(craftName, prompt, defaultPrompt string) *Art
 			if strings.TrimSpace(content) == "" || util.IsSameLanguage(content, targetLangCode) {
 				return content, nil
 			}
-			return CallLLMForArticleTransform(finalPrompt, "", content, util.ContentProcessOption{})
+			return CallLLMForArticleTransform(finalPrompt, "", content, util.ContentProcessOption{PreserveInlineSVG: true})
 		},
 		craftName,
 	)

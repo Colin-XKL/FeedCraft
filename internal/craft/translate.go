@@ -29,7 +29,7 @@ func translateArticleTitle(title string, prompt string) (string, error) {
 	return adapter.CallLLMUsingContext(prompt, title, util.ContentProcessOption{})
 }
 func translateArticleContent(content string, prompt string) (string, error) {
-	return adapter.CallLLMUsingContext(prompt, content, util.ContentProcessOption{})
+	return adapter.CallLLMUsingContext(prompt, content, util.ContentProcessOption{PreserveInlineSVG: true})
 }
 
 type ContentCacheKeyGenerator TransFunc

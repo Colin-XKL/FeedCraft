@@ -20,10 +20,11 @@ var (
 )
 
 type ContentProcessOption struct {
-	RemoveLinks bool
-	RemoveImage bool
-	ConvertToMd bool
-	Temperature *float64
+	RemoveLinks       bool
+	RemoveImage       bool
+	ConvertToMd       bool
+	PreserveInlineSVG bool
+	Temperature       *float64
 }
 
 const LowestLLMTemperature = 0.0
